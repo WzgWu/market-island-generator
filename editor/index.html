@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>行銷島生成器 (Market Island Studio)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=1.1">
+  <script src="three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <!-- Top Application Bar -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="logo-icon">🏝️</div>
+      <div class="header-title">
+        <h1>行銷島生成器 <span>Market Island Studio</span></h1>
+        <p>為您的企業或產品打造 3D 空間微縮行銷島</p>
+      </div>
+    </div>
+    <div class="header-center">
+      <div class="folder-picker-bar">
+        <span class="folder-label">輸出資料夾：</span>
+        <span class="folder-path" id="display-target-dir">尚未指定資料夾</span>
+        <button class="btn btn-sm btn-outline" id="btn-browse-folder">📂 選擇資料夾</button>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" id="btn-reset-sample">🔄 載入範例</button>
+      <button class="btn btn-primary" id="btn-export-project">🚀 產生並匯出專案</button>
+    </div>
+  </header>
+
+  <!-- Split Screen Container -->
+  <main class="split-container">
+    <!-- Left Pane: Editor -->
+    <section class="pane left-pane" id="editor-pane">
+      <div class="pane-content">
+        <!-- Brand & Global Setup -->
+        <div class="card brand-card">
+          <div class="card-header">
+            <h3>🏛️ 品牌全域設定</h3>
+          </div>
+          <div class="form-group">
+            <label for="input-brand-name">品牌 / 企業名稱：</label>
+            <input type="text" id="input-brand-name" placeholder="例如：SMALLDESIRE 或 您的品牌名">
+          </div>
+          <div class="form-group">
+            <label for="input-brand-slogan">品牌標語 (Slogan) / 一句話宣傳：</label>
+            <input type="text" id="input-brand-slogan" placeholder="例如：普普通通的分享一些好玩的作品">
+          </div>
+          <div class="form-group">
+            <label>品牌 Logo / 頭像圖片：</label>
+            <div class="image-upload-row">
+              <div class="avatar-preview" id="brand-avatar-preview">🏝️</div>
+              <input type="file" id="input-brand-avatar" accept="image/*" style="display:none">
+              <button class="btn btn-sm btn-outline" onclick="document.getElementById('input-brand-avatar').click()">上傳圖片</button>
+              <button class="btn btn-sm btn-link text-danger" id="btn-remove-avatar" style="display:none">移除</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Islands Editor Section -->
+        <div class="section-title-row">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h3>🏝️ 島嶼內容清單</h3>
+            <span class="badge" id="island-count-badge">5 座島嶼</span>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btn-add-island">➕ 新增島嶼</button>
+        </div>
+        <p class="section-desc">中央島為品牌核心起點，周圍圍繞主題島。您可以自由新增島嶼、修改島名與顏色，並在各島放上<strong>文字</strong>、<strong>圖片</strong>與<strong>超連結</strong>：</p>
+
+        <div class="islands-accordion" id="islands-list">
+          <!-- Dynamically populated 5 islands -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Pane: Realtime 3D Preview -->
+    <section class="pane right-pane" id="preview-pane">
+      <div class="preview-header">
+        <span class="live-indicator"><i class="dot"></i> 即時 3D 結果預覽</span>
+        <div class="preview-actions">
+          <button class="btn btn-sm btn-glass" id="btn-toggle-sandbox">沙盤模式</button>
+          <button class="btn btn-sm btn-glass" id="btn-reset-cam">重設視角</button>
+        </div>
+      </div>
+      <div id="stage"></div>
+      <div id="labels"></div>
+      <div class="preview-tip">💡 提示：按住左鍵拖曳旋轉視角、滾輪縮放、點擊地面或島標籤可瞬移漫遊</div>
+    </section>
+  </main>
+
+  <!-- Modal: First-time Folder Selector -->
+  <div class="modal-overlay" id="modal-folder-picker" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📁 請先設定匯出資料夾</h2>
+        <button class="modal-close" id="btn-close-init-folder">×</button>
+      </div>
+      <div class="modal-body">
+        <p>歡迎使用行銷島生成器！請先指定一個輸出資料夾，產生的 3D 網站、圖片與代碼將完整存放在此資料夾中。</p>
+        <div class="form-group" style="margin-top:14px">
+          <label for="input-init-folder">目標資料夾路徑：</label>
+          <div class="input-with-btn">
+            <input type="text" id="input-init-folder" placeholder="例如：C:\Users\...\Desktop\my-island">
+            <button class="btn btn-primary" id="btn-browse-init-folder">瀏覽選擇...</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="btn-skip-init-folder">稍後設定（先預覽編輯）</button>
+        <button class="btn btn-primary" id="btn-confirm-init-folder">確定並開始製作</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Item (Text / Image / Link) -->
+  <div class="modal-overlay" id="modal-item-editor" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="item-modal-title">新增島上內容</h2>
+        <button class="modal-close" id="btn-close-item-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>內容類型：</label>
+          <div class="type-selector-tabs">
+            <button class="type-tab active" data-type="text">📝 純文字 / 說明</button>
+            <button class="type-tab" data-type="image">🖼️ 圖片展示</button>
+            <button class="type-tab" data-type="link">🔗 超連結 / 按鈕</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="item-input-title">項目標題：</label>
+          <input type="text" id="item-input-title" placeholder="例如：產品名稱、重要消息或按鈕標題">
+        </div>
+
+        <!-- Field for Image -->
+        <div class="form-group" id="field-image-group" style="display:none">
+          <label>圖片檔案：</label>
+          <div class="image-uploader-box" id="item-image-dropzone">
+            <div id="item-image-preview-box" style="display:none">
+              <img id="item-image-preview" src="" alt="預覽">
+              <button class="btn btn-sm btn-danger" id="btn-remove-item-image">更換圖片</button>
+            </div>
+            <div id="item-image-empty-box">
+              <span class="upload-icon">📁</span>
+              <p>點擊上傳或拖曳圖片到此處</p>
+              <input type="file" id="item-input-file" accept="image/*" style="display:none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Field for Link -->
+        <div class="form-group" id="field-link-group" style="display:none">
+          <label for="item-input-url">超連結網址 (URL)：</label>
+          <input type="url" id="item-input-url" placeholder="https://yourwebsite.com">
+        </div>
+
+        <div class="form-group">
+          <label for="item-input-content">詳細內容說明：</label>
+          <textarea id="item-input-content" rows="3" placeholder="在此輸入點擊此物件時展示的詳細介紹..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="btn-cancel-item-modal">取消</button>
+        <button class="btn btn-primary" id="btn-save-item">儲存至島嶼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Export Success -->
+  <div class="modal-overlay" id="modal-export-success" style="display:none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🎉 行銷島專案匯出成功！</h2>
+      </div>
+      <div class="modal-body">
+        <p>您的 3D 行銷島已經成功生成！所有檔案（包含 index.html、3D 引擎與圖片資產）已存放在指定目錄：</p>
+        <div class="export-path-box" id="export-success-path"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="btn-open-folder-explorer">📂 開啟資料夾</button>
+        <button class="btn btn-primary" id="btn-preview-in-browser">🌐 在瀏覽器中開啟成品</button>
+        <button class="btn btn-glass" onclick="document.getElementById('modal-export-success').style.display='none'">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=1.2"></script>
+</body>
+</html>
